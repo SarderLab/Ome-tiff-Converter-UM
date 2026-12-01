@@ -1,0 +1,16 @@
+# macOS metadata files
+._*
+.DS_Store
+
+# images and outputs (never commit data)
+*.tif
+*.tiff
+*.svs
+*.ndpi
+*.zarr/
+output/
+processing/
+
+# Python
+__pycache__/
+*.pyc
