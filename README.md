@@ -105,16 +105,8 @@ squeue -u $USER                           # the job is listed while it is waitin
 cat ome_convert_<jobid>.log               # progress, then "Finished with exit code 0" when done
 ```
 
-The script requests 4 CPUs, 8 GB memory and 2 hours, based on test runs on HiPerGator:
-
-| Input `.svs` | Output OME-TIFF | Time (4 CPUs) | Peak memory |
-|---|---|---|---|
-| 12 MB | 429 MB | 36 s | 5.2 GB |
-| 98 MB | 3.8 GB | 5.5 min | 5.3 GB |
-
-Memory stays about the same for any slide size; time grows with the slide. **The output is about 35–40× larger than an
-`.svs` input** (the `.svs` is JPEG-compressed, the OME-TIFF is not), so check free space first (`blue_quota`). For very
-large slides raise `--time`. To charge a specific group allocation, uncomment the `--account` / `--qos` lines.
+The script requests 4 CPUs, 8 GB memory and 2 hours; for very large slides raise `--time`. To charge a specific group
+allocation, uncomment the `--account` / `--qos` lines.
 
 **Without the batch script:** in a session that is already on a compute node (e.g. a HiPerGator Jupyter or desktop
 session), the same conversion can be run directly:
