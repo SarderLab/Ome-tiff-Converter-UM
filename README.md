@@ -12,6 +12,7 @@ The code is in [`omeTifConverter/`](omeTifConverter):
 | `build.sh` | Builds the image as `kingstonduo/ome-tif-converter:latest` |
 | `run.sh` | Checks the paths and runs the image with the right folders mounted |
 | `requirements.txt` | Python packages used inside the image |
+| `hipergator_convert.sbatch` | Template batch script for running the converter on UF HiPerGator (see below) |
 
 ## How it works
 
@@ -79,31 +80,57 @@ Script options inside the image: `-i/--input_file`, `-o/--output_file` (a file i
 
 HiPerGator does not allow Docker; it runs the same image with **Apptainer**.
 
-**1. Get the image as an Apptainer file (once).** HiPerGator cannot build Docker images, so build it where Docker is
-available and copy it over:
+**1. Get the image as an Apptainer file (once)**, on `/blue` (it is about 2.5 GB):
 
 ```bash
-# on a computer with Docker, in omeTifConverter/
-sh build.sh
-docker save kingstonduo/ome-tif-converter:latest -o ome-tif-converter.tar
-# copy ome-tif-converter.tar to /blue/<group>/<gatorlink>/ on HiPerGator, then on HiPerGator:
 module load apptainer
-apptainer build ome-tif-converter.sif docker-archive://ome-tif-converter.tar
+apptainer pull ome-tif-converter.sif docker://kingstonduo/ome-tif-converter:1.4.2
 ```
 
-(If the image is published on Docker Hub, `apptainer pull ome-tif-converter.sif docker://kingstonduo/ome-tif-converter:<tag>`
-does the same in one step.)
+**2. Convert with the batch script `hipergator_convert.sbatch`** (a template for UF HiPerGator). It requests a compute
+node, runs the conversion there, and writes a log. Edit the 4 paths at the top of the script:
 
-**2. Convert** inside a job (not on a login node), with the input and output folders bound to `/input` and `/output`:
+| Line | What to put |
+|---|---|
+| `SIF` | The `.sif` file from step 1 |
+| `INPUT` | The image to convert (`.svs` / `.tif`) |
+| `OUTPUT_DIR` | Folder for the OME-TIFF (created if missing); the output is named `<input name>-ome.tif` |
+| `CHANNELS` | Optional channel file (`.csv`, see below); `""` = no channel names |
+
+Then submit it and follow it:
+
+```bash
+sbatch hipergator_convert.sbatch          # prints: Submitted batch job <jobid>
+squeue -u $USER                           # the job is listed while it is waiting or running
+cat ome_convert_<jobid>.log               # progress, then "Finished with exit code 0" when done
+```
+
+The script requests 4 CPUs, 8 GB memory and 2 hours, based on test runs on HiPerGator:
+
+| Input `.svs` | Output OME-TIFF | Time (4 CPUs) | Peak memory |
+|---|---|---|---|
+| 12 MB | 429 MB | 36 s | 5.2 GB |
+| 98 MB | 3.8 GB | 5.5 min | 5.3 GB |
+
+Memory stays about the same for any slide size; time grows with the slide. **The output is about 35–40× larger than an
+`.svs` input** (the `.svs` is JPEG-compressed, the OME-TIFF is not), so check free space first (`blue_quota`). For very
+large slides raise `--time`. To charge a specific group allocation, uncomment the `--account` / `--qos` lines.
+
+**Without the batch script:** in a session that is already on a compute node (e.g. a HiPerGator Jupyter or desktop
+session), the same conversion can be run directly:
 
 ```bash
 module load apptainer
-apptainer run \
+apptainer run --pwd /usr/src/app \
   --bind /path/to/input_folder:/input \
   --bind /path/to/output_folder:/output \
   ome-tif-converter.sif \
   -i /input/image.svs -o /output/image-ome.tif [-c /input/channels.csv] --max_workers 4
 ```
+
+`--pwd /usr/src/app` is required: the image starts the script as `./ome_converter.py`, and unlike Docker, Apptainer
+otherwise starts in your current folder, where the script is not. `/output` (the bound output folder) is also where the
+script keeps its temporary tiles while converting.
 
 Keep images, outputs and the `.sif` file on `/blue`, not in your home folder.
 
