@@ -1,7 +1,7 @@
 # OME-TIFF Converter
 
-Converts a `.tif` or `.svs` image into a **pyramidal OME-TIFF** and can write **channel names** (e.g. `DAPI`, `CD45`, `CD3`)
-into its metadata, so viewers such as HistomicsUI/DSA, QuPath or Avivator show each channel by name.
+Converts a `.tif` or `.svs` image into a **pyramidal OME-TIFF** and can write **channel names** into its metadata,
+so viewers such as HistomicsUI/DSA, QuPath or Avivator show each channel by name.
 
 The code is in [`omeTifConverter/`](omeTifConverter):
 
@@ -13,6 +13,10 @@ The code is in [`omeTifConverter/`](omeTifConverter):
 | `run.sh` | Checks the paths and runs the image with the right folders mounted |
 | `requirements.txt` | Python packages used inside the image |
 | `hipergator_convert.sbatch` | Template batch script for running the converter on UF HiPerGator (see below) |
+
+An optional pre-processor in [`annotationPreprocessor/`](annotationPreprocessor) turns annotation outlines into mask
+channels that the converter can take (see [Annotations to mask OME-TIFFs](#annotations-to-mask-ome-tiffs)). The converter
+itself is not changed.
 
 ## How it works
 
@@ -147,16 +151,62 @@ Names are taken from a column called `Marker`, else from a column called `Label`
 
 ```
 Channel,Marker
-0,DAPI
-1,Phalloidin
-2,Sheep anti-THP (Uromodulin)
-3,"Mouse anti-AQP1 (Aquaporin-1, indirect)"
-4,Goat anti-CD206 (indirect)
-5,Mouse anti-CD45
-6,Mouse anti-CD3
+1,Nuclei
+2,Membrane
+3,"Marker A (clone X, indirect)"
+4,Marker B
 ```
 
-Names containing commas must be in quotes.
+The order of the rows is the order of the channels in the image. Names containing commas must be in quotes.
+
+## Annotations to mask OME-TIFFs
+
+The converter names channels but cannot draw annotations. The pre-processor in
+[`annotationPreprocessor/`](annotationPreprocessor) does that step before it:
+
+| File | Purpose |
+|---|---|
+| `masks_prep.py` | Reads a slide and its annotation XML and writes a mask image (one channel per class), a matching RGB image and the channel file |
+| `hipergator_masks.sbatch` | Template batch script for UF HiPerGator: pre-processor, then the converter twice, then a check |
+| `requirements.txt` | Python packages for `masks_prep.py` |
+
+**What it makes from one slide + annotation XML:**
+
+| Output | Content |
+|---|---|
+| `<name>.segmentations.ome.tiff` | Masks: one channel per class, values 0 / 255, channel names from the class list |
+| `<name>(RGB).segmentations.ome.tiff` | The slide image, the same size as the masks |
+
+Both are made smaller than the full slide (4x by default, `--factor`) so they open in browser-based viewers, and both
+keep the physical pixel size. The classes and their channel order are the `CLASSES` list at the top of `masks_prep.py`;
+an XML layer counts for a class if its name matches one of the names listed for it (case is ignored). A class with no
+layer in the XML becomes an empty channel, and the script prints a line for it.
+
+The annotation XML is the DSA/HistomicsUI layout: `<annotations>` → `<annotation>` with a `<name>` and `<elements>` of
+`polyline` shapes with `<points>`, optionally with `<holes>`.
+
+**Set up once on HiPerGator** (a Python environment on `/blue`):
+
+```bash
+module load python
+export PIP_CACHE_DIR=/blue/<group>/<gatorlink>/.pip_cache
+python -m venv /blue/<group>/<gatorlink>/venvs/masks_prep
+source /blue/<group>/<gatorlink>/venvs/masks_prep/bin/activate
+pip install -r annotationPreprocessor/requirements.txt
+deactivate
+```
+
+**Run:** set `SIF`, `VENV` and `PREP` at the top of `hipergator_masks.sbatch`, then
+
+```bash
+sbatch hipergator_masks.sbatch /path/to/slide.svs /path/to/slide.xml /path/to/output_folder [factor]
+squeue -u $USER
+cat masks_convert_<jobid>.log      # ends with "masks exit 0, RGB exit 0"
+```
+
+The log ends with a check of both files: shape, pyramid levels, number of channels and their names. The same check can
+be run on any OME-TIFF with `python masks_prep.py --check file.ome.tiff`. Intermediate files stay in
+`<output_folder>/prep` and can be deleted.
 
 ## Exit codes
 
