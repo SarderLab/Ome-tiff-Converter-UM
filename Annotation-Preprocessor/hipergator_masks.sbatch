@@ -19,8 +19,7 @@
 #SBATCH --mem=16gb
 #SBATCH --time=02:00:00
 #SBATCH --output=masks_convert_%j.log
-#SBATCH --account=pinaki.sarder
-#SBATCH --qos=pinaki.sarder
+
 
 # ------------------------------------------------------------------------------- edit these once
 SIF=/<blue>/<group>/<gatorlink>/ome.sif
