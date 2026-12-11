@@ -162,7 +162,7 @@ The order of the rows is the order of the channels in the image. Names containin
 ## Annotations to mask OME-TIFFs
 
 The converter names channels but cannot draw annotations. The pre-processor in
-[`annotationPreprocessor/`](annotationPreprocessor) does that step before it:
+[`Annotation-Preprocessor/`](Annotation-Preprocessor) does that step before it:
 
 | File | Purpose |
 |---|---|
