@@ -23,9 +23,9 @@
 #SBATCH --qos=pinaki.sarder
 
 # ------------------------------------------------------------------------------- edit these once
-SIF=/blue/pinaki.sarder/pvempati/ome.sif
-VENV=/blue/pinaki.sarder/pvempati/venvs/kpmp_prep
-PREP=/blue/pinaki.sarder/pvempati/xml_test/masks_prep.py
+SIF=/<blue>/<group>/<gatorlink>/ome.sif
+VENV=/<blue>/<group>/<gatorlink>/venvs/kpmp_prep
+PREP=/<blue>/<group>/<gatorlink>/masks_prep.py
 FACTOR=4                                                      # how many times smaller than the full slide
 SEPARATE=no                                                   # yes = slide and masks as two files
 # --------------------------------------------------------------------------------------------------
