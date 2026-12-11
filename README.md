@@ -166,24 +166,39 @@ The converter names channels but cannot draw annotations. The pre-processor in
 
 | File | Purpose |
 |---|---|
-| `masks_prep.py` | Reads a slide and its annotation XML and writes a mask image (one channel per class), a matching RGB image and the channel file |
-| `hipergator_masks.sbatch` | Template batch script for UF HiPerGator: pre-processor, then the converter twice, then a check |
+| `masks_prep.py` | Reads a slide and its annotations and writes the image for the converter plus the channel file |
+| `hipergator_masks.sbatch` | Template batch script for UF HiPerGator: pre-processor, then the converter, then a check |
 | `requirements.txt` | Python packages for `masks_prep.py` |
 
-**What it makes from one slide + annotation XML:**
+**What it makes from one slide + its annotations:**
 
 | Output | Content |
 |---|---|
-| `<name>.segmentations.ome.tiff` | Masks: one channel per class, values 0 / 255, channel names from the class list |
-| `<name>(RGB).segmentations.ome.tiff` | The slide image, the same size as the masks |
+| `<name>.segmentations.ome.tiff` | Channels `Red`, `Green`, `Blue` (the slide), then one mask channel per class, values 0 / 255 |
 
-Both are made smaller than the full slide (4x by default, `--factor`) so they open in browser-based viewers, and both
-keep the physical pixel size. The classes and their channel order are the `CLASSES` list at the top of `masks_prep.py`;
-an XML layer counts for a class if its name matches one of the names listed for it (case is ignored). A class with no
-layer in the XML becomes an empty channel, and the script prints a line for it.
+With `SEPARATE=yes` in the batch script (`--separate` for `masks_prep.py`) it makes two files of the same size instead:
+`<name>.segmentations.ome.tiff` with the masks only, and `<name>(RGB).segmentations.ome.tiff` with the slide image.
 
-The annotation XML is the DSA/HistomicsUI layout: `<annotations>` → `<annotation>` with a `<name>` and `<elements>` of
-`polyline` shapes with `<points>`, optionally with `<holes>`.
+The output is made smaller than the full slide (4x by default, `FACTOR` in the batch script) so it opens in
+browser-based viewers, and it keeps the physical pixel size.
+
+**Annotations:** a `.xml` or `.json` file in the DSA/HistomicsUI layout, i.e. a list of annotation layers, each with a
+`name` and `elements` of `polyline` shapes with `points` (and optionally `holes`).
+
+**Which classes become channels:** without a classes file, every annotation layer becomes one channel, in the file's
+order, named after the layer. To fix the order (the same for every slide) or to combine layer names, give a classes file
+in the same `Channel,Marker` format as the channel file, with an optional `Layers` column:
+
+```
+Channel,Marker,Layers
+1,Glomerulus,
+2,Tubule,
+3,Artery,artery;arteries
+```
+
+`Marker` is the channel name. `Layers` lists the annotation layer names that count for it, separated by `;`; if empty,
+the layer must be named like the `Marker`. Names are matched ignoring case. A class with no layer in the annotations
+becomes an empty channel, and the script prints a line for it and for every layer it did not use.
 
 **Set up once on HiPerGator** (a Python environment on `/blue`):
 
@@ -199,14 +214,14 @@ deactivate
 **Run:** set `SIF`, `VENV` and `PREP` at the top of `hipergator_masks.sbatch`, then
 
 ```bash
-sbatch hipergator_masks.sbatch /path/to/slide.svs /path/to/slide.xml /path/to/output_folder [factor]
+sbatch hipergator_masks.sbatch /path/to/slide.svs /path/to/annotations.json /path/to/output_folder [/path/to/classes.csv]
 squeue -u $USER
-cat masks_convert_<jobid>.log      # ends with "masks exit 0, RGB exit 0"
+cat masks_convert_<jobid>.log      # ends with "converter exit 0 0"
 ```
 
-The log ends with a check of both files: shape, pyramid levels, number of channels and their names. The same check can
+The log ends with a check of the output: shape, pyramid levels, number of channels and their names. The same check can
 be run on any OME-TIFF with `python masks_prep.py --check file.ome.tiff`. Intermediate files stay in
-`<output_folder>/prep` and can be deleted.
+`<output_folder>/prep` and can be deleted. The script requests 16 GB of memory; for very large slides raise `--mem`.
 
 ## Exit codes
 
