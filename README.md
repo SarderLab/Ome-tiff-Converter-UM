@@ -185,6 +185,10 @@ browser-based viewers, and it keeps the physical pixel size.
 **Annotations:** a `.xml` or `.json` file in the DSA/HistomicsUI layout, i.e. a list of annotation layers, each with a
 `name` and `elements` of `polyline` shapes with `points` (and optionally `holes`).
 
+**Viewing:** open the output in [QuPath](https://qupath.github.io/) (File → Open). Every channel, including each mask,
+shows by name and can be switched on and off. Both the combined and the separate output open this way. The output does
+not yet display in the KPMP Spatial Viewer; support for it is in progress.
+
 **Which classes become channels:** without a classes file, every annotation layer becomes one channel, in the file's
 order, named after the layer. To fix the order (the same for every slide) or to combine layer names, give a classes file
 in the same `Channel,Marker` format as the channel file, with an optional `Layers` column:
