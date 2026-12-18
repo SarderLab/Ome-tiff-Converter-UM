@@ -80,8 +80,9 @@ docker run \
 Script options inside the image: `-i/--input_file`, `-o/--output_file` (a file in `/output`), `-c/--channel_file`,
 `--max_workers`, `-d/--debug`. (`-m` exists only in `run.sh`.)
 
-## Run on HiPerGator (Apptainer)
+## Run on HPCC (Apptainer)
 
+Instructions below follows the process adopted from University of FL supercomputer named HiperGator. 
 HiPerGator does not allow Docker; it runs the same image with **Apptainer**.
 
 **1. Get the image as an Apptainer file (once)**, on `/blue` (it is about 2.5 GB):
